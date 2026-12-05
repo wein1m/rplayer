@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use rand::seq::SliceRandom;
-
 use crate::audio::MusicPlayer;
 use crate::scanner::scanner::TrackAudio;
 use crate::tui::TUI;
@@ -71,6 +70,7 @@ impl App {
         if self.current_song.unwrap() == 0 {
             *progress = 0;
             self.music_player.seek(0);
+            self.mpris.seeked(0);
             return Ok(())
         }
 
@@ -83,10 +83,17 @@ impl App {
     }
 
     fn update_song(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some(song) = self.get_current_song() {
-            self.music_player.play_file(song.path.as_str())?;
-            self.mpris.update_song(&song);
-            self.mpris.set_playback_status(false);
+        if let Some(i) = self.current_song {
+            if let Some(song) = self.songs.get(i) {
+                self.music_player.play_file(song.path.as_str())?;
+
+                let track_id = format!(
+                    "/org/mpris/MediaPlayer2/Track/{i}"
+                );
+                self.mpris.update_song(&song, track_id);
+                self.mpris.set_playback_status(false);
+                self.mpris.set_position(0);
+            }
         }
 
         Ok(())
@@ -97,9 +104,44 @@ impl App {
         self.mpris.set_playback_status(self.music_player.is_paused());
     }
 
+    pub fn seek_to(&mut self, position: u64, progress: &mut u64) {
+        let duration = self.get_current_song()
+            .map(|song| song.track_duration)
+            .unwrap_or(0);
+
+        let position = position.min(duration);
+
+        self.music_player.seek(position);
+        *progress = position;
+        self.mpris.seeked(position);
+    }
+
+    pub fn mpris_progress(&self, progress: u64) {
+        self.mpris.set_position(progress);
+    }
+
     pub fn handle_mpris_commands(&mut self, progress: &mut u64) -> Result<(), Box<dyn std::error::Error>> {
         while let Some(cmd) = self.mpris.poll_command() {
             match cmd {
+                MprisCommand::Seek(offset) => {
+                    let current = *progress as i64;
+                    let offset = offset.as_micros() / 1_000_000;
+
+                    let target = (current + offset).max(0) as u64;
+                    self.seek_to(target, progress);
+                }
+                MprisCommand::SetPosition { track_id, position } => {
+                    let Some(current_id) = self.current_track_id() else {
+                        continue;
+                    };
+
+                    if track_id != current_id {
+                        continue;
+                    }
+
+                    let target = (position.as_micros() / 1_000_000).max(0) as u64;
+                    self.seek_to(target, progress)
+                }
                 MprisCommand::Next => {
                     self.next_song()?;
                     *progress =0;
@@ -125,6 +167,11 @@ impl App {
         Ok(())
     }
 
+    fn current_track_id(&self) -> Option<String> {
+        self.current_song
+            .map(|i| format!("/org/mpris/MediaPlayer2/Track/{i}"))
+    }
+
     pub fn run(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         self.songs = scanner::scan_music(&self.music_path)?;
 
@@ -137,7 +184,6 @@ impl App {
         ratatui::run(|term| 
             TUI::new(self).run(term)
         )?;
-
 
         Ok(())
     }

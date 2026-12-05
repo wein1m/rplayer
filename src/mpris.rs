@@ -7,13 +7,18 @@ use mpris_server::{Metadata, PlaybackStatus, Player, Time};
 
 use crate::scanner::scanner::TrackAudio;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MprisCommand {
     Next,
     Previous,
     PlayPause,
     Play,
     Pause,
+    Seek(Time),
+    SetPosition {
+        track_id: String,
+        position: Time,
+    }
 }
 
 enum MprisMsg {
@@ -21,9 +26,12 @@ enum MprisMsg {
         title: String,
         artist: String,
         duration: u64,
-        art_url: String
+        art_url: String,
+        track_id: String,
     },
     PlaybackStatus(PlaybackStatus),
+    SetPosition(Time),
+    Seeked(Time),
 }
 
 pub struct Mpris {
@@ -44,6 +52,7 @@ impl Mpris {
                     .can_pause(true)
                     .can_go_next(true)
                     .can_go_previous(true)
+                    .can_seek(true)
                     .build()
                     .await
                 {
@@ -79,6 +88,19 @@ impl Mpris {
                     let _ = cmd_tx_pause.send(MprisCommand::Pause);
                 });
 
+                let cmd_tx_connect = cmd_tx.clone();
+                player.connect_seek(move |_, offset| {
+                    let _ = cmd_tx_connect.send(MprisCommand::Seek(offset));
+                });
+
+                let cmd_tx_seek = cmd_tx.clone();
+                player.connect_set_position(move |_, track_id, position| {
+                    let _ = cmd_tx_seek.send(MprisCommand::SetPosition {
+                        track_id: track_id.to_string(),
+                        position,
+                    });
+                });
+
                 let run_task = player.run();
                 let msg_loop = async {
                     while let Ok(msg) = msg_rx.recv().await {
@@ -87,11 +109,17 @@ impl Mpris {
                                 title,
                                 artist,
                                 duration,
-                                art_url
+                                art_url,
+                                track_id
                             } => {
+                                let track_id = mpris_server::zbus::zvariant::ObjectPath::try_from(
+                                    track_id.as_str()
+                                ).unwrap();
+
                                 let mut builder = Metadata::builder()
                                     .title(&title)
                                     .artist([&artist])
+                                    .trackid(track_id)
                                     .length(Time::from_secs(duration as i64));
 
                                 if !art_url.is_empty() {
@@ -103,6 +131,13 @@ impl Mpris {
                             }
                             MprisMsg::PlaybackStatus(status) => {
                                 let _ = player.set_playback_status(status).await;
+                            }
+                            MprisMsg::SetPosition(pos) => {
+                                player.set_position(pos);
+                            }
+                            MprisMsg::Seeked(pos) => {
+                                player.set_position(pos);
+                                let _ = player.seeked(pos).await;
                             }
                         }
                     }
@@ -117,12 +152,13 @@ impl Mpris {
         Ok(Self {rx, tx})
     }
 
-    pub fn update_song(&self, song: &TrackAudio) {
+    pub fn update_song(&self, song: &TrackAudio, track_id: String) {
         let _ = self.tx.send_blocking(MprisMsg::UpdateSong {
             title: song.track_title.clone(),
             artist: song.track_artist.clone(),
             duration: song.track_duration,
             art_url: song.art_url.clone().unwrap_or_default(),
+            track_id
         });
     }
 
@@ -136,7 +172,15 @@ impl Mpris {
         }
 
         let _ = self.tx.send_blocking(MprisMsg::PlaybackStatus(status));
-   }
+    }
+
+    pub fn set_position(&self, pos: u64) {
+        let _ = self.tx.send_blocking(MprisMsg::SetPosition(Time::from_secs(pos as i64)));
+    }
+
+    pub fn seeked(&self, pos: u64) {
+        let _ = self.tx.send_blocking(MprisMsg::Seeked(Time::from_secs(pos as i64)));
+    }
 
     pub fn poll_command(&self) -> Option<MprisCommand> {
         self.rx.try_recv().ok()

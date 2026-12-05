@@ -111,8 +111,7 @@ impl<'a> TUI<'a> {
             return;
         };
 
-        self.progress = (self.progress + sec).min(self.max_duration());
-        self.app.music_player.seek(self.progress);
+        self.app.seek_to(self.progress + sec, &mut self.progress);
 
         self.last_seek = Some(Instant::now());
     }
@@ -125,8 +124,7 @@ impl<'a> TUI<'a> {
             return;
         };
 
-        self.progress = self.progress.saturating_sub(sec);
-        self.app.music_player.seek(self.progress);
+        self.app.seek_to(self.progress.saturating_sub(sec), &mut self.progress);
 
         self.last_seek = Some(Instant::now());
     }
@@ -140,6 +138,7 @@ impl<'a> TUI<'a> {
 
         if !self.app.music_player.is_paused() {
             self.progress += 1;
+            self.app.mpris_progress(self.progress);
         }
 
         if self.progress >= self.max_duration() {
