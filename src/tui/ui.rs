@@ -120,6 +120,17 @@ fn render_table(tui: &mut TUI, frame: &mut Frame, area: Rect) {
     });
 
 
+    let visible_rows = block.inner(area).height.saturating_sub(2) as usize;
+    let total = tui.app.songs.len();
+
+    if visible_rows > 0 {
+        if let Some(selected) = tui.state.selected() {
+            let half = visible_rows / 2;
+            let max_offset = total.saturating_sub(visible_rows);
+            *tui.state.offset_mut() = selected.saturating_sub(half).min(max_offset);
+        }
+    }
+
     let t = Table::new(
         rows, 
         [           
