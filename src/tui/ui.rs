@@ -1,6 +1,9 @@
-use ratatui::layout::{Alignment, Constraint, Flex, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Flex, Layout, Margin, Rect};
 use ratatui::style::{Color, Style, Stylize};
-use ratatui::widgets::{Block, BorderType, Borders, Cell, Gauge, Padding, Paragraph, Row, Table};
+use ratatui::widgets::{
+    Block, BorderType, Borders, Cell, Gauge, Padding, Paragraph, Row, Scrollbar,
+    ScrollbarOrientation, ScrollbarState, Table,
+};
 use ratatui::Frame;
 
 use crate::tui::Colors;
@@ -77,7 +80,7 @@ fn render_player(tui: &mut TUI, frame: &mut Frame, area: Rect) {
         .ratio(ratio)
         .gauge_style(
             Style::default()
-                .fg(Color::White)
+                .fg(Colors::BG_HOVER)
                 .bg(Color::Black)
         );
 
@@ -130,6 +133,25 @@ fn render_table(tui: &mut TUI, frame: &mut Frame, area: Rect) {
     .row_highlight_style(selected_row_style);
 
     frame.render_stateful_widget(t, area, &mut tui.state);
+
+    let mut scrollbar_state = ScrollbarState::new(tui.app.songs.len())
+        .position(tui.state.selected().unwrap_or(0));
+
+    let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+        .begin_symbol(None)
+        .end_symbol(None)
+        .track_symbol(None)
+        .thumb_symbol("│")
+        .thumb_style(Style::default().fg(Colors::TEXT));
+
+    frame.render_stateful_widget(
+        scrollbar,
+        area.inner(Margin {
+            vertical: 2,
+            horizontal: 1,
+        }),
+        &mut scrollbar_state,
+    );
 }
 
 pub fn format_time(secs: u64) -> String {
