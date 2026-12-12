@@ -59,7 +59,7 @@ impl<'a> TUI<'a> {
                     KeyCode::Char(Keybindings::SEEK_FORWARD) => self.seek_forward(10),
                     KeyCode::Char(Keybindings::SEEK_BACKWARD) => self.seek_backward(10),
 
-                    KeyCode::Char(Keybindings::PAUSE) | KeyCode::Pause => self.app.toggle_pause(),
+                    KeyCode::Char(Keybindings::PAUSE) | KeyCode::Pause => self.app.toggle_pause(self.progress),
 
                     KeyCode::Char(Keybindings::NEXT_TRACK) => self.next_row(),
                     KeyCode::Char(Keybindings::PREV_TRACK) => self.prev_row(),

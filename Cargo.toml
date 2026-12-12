@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 async-channel = "2.3.1"
 crossterm = "0.29.0"
+discord-rich-presence = "1.1.0"
 futures-util = "0.3.33"
 getopts = "0.2.24"
 lofty = "0.25.1"

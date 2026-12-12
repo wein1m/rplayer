@@ -5,6 +5,7 @@ use crate::scanner::scanner::TrackAudio;
 use crate::tui::TUI;
 use crate::scanner;
 use crate::mpris::{Mpris, MprisCommand};
+use crate::rpc::Rpc;
 
 pub struct App {
     pub music_player: MusicPlayer,
@@ -12,6 +13,7 @@ pub struct App {
     pub songs: Vec<TrackAudio>,
     current_song: Option<usize>,
     pub mpris: Mpris,
+    pub rpc: Rpc,
     shuffle: bool,
 }
 
@@ -25,6 +27,7 @@ impl App {
             songs: Vec::new(),
             current_song: Some(0),
             mpris: Mpris::new()?,
+            rpc: Rpc::new(),
             shuffle,
         })
     }
@@ -71,6 +74,9 @@ impl App {
             *progress = 0;
             self.music_player.seek(0);
             self.mpris.seeked(0);
+            if let Some(song) = self.get_current_song() {
+                self.rpc.update(song, 0, self.music_player.is_paused());
+            }
             return Ok(())
         }
 
@@ -93,15 +99,20 @@ impl App {
                 self.mpris.update_song(&song, track_id);
                 self.mpris.set_playback_status(false);
                 self.mpris.set_position(0);
+                self.rpc.update(&song, 0, false);
             }
         }
 
         Ok(())
     }
 
-    pub fn toggle_pause(&mut self) {
+    pub fn toggle_pause(&mut self, progress: u64) {
         self.music_player.pause();
-        self.mpris.set_playback_status(self.music_player.is_paused());
+        let is_paused = self.music_player.is_paused();
+        self.mpris.set_playback_status(is_paused);
+        if let Some(song) = self.get_current_song() {
+            self.rpc.update(song, progress, is_paused);
+        }
     }
 
     pub fn seek_to(&mut self, position: u64, progress: &mut u64) {
@@ -114,6 +125,11 @@ impl App {
         self.music_player.seek(position);
         *progress = position;
         self.mpris.seeked(position);
+
+        let is_paused = self.music_player.is_paused();
+        if let Some(song) = self.get_current_song() {
+            self.rpc.update(song, position, is_paused);
+        }
     }
 
     pub fn mpris_progress(&self, progress: u64) {
@@ -150,16 +166,16 @@ impl App {
                     self.prev_song(progress)?;
                 }
                 MprisCommand::PlayPause => {
-                    self.toggle_pause();
+                    self.toggle_pause(*progress);
                 }
                 MprisCommand::Play => {
                     if self.music_player.is_paused() {
-                        self.toggle_pause();
+                        self.toggle_pause(*progress);
                     }
                 }
                 MprisCommand::Pause => {
                     if !self.music_player.is_paused() {
-                        self.toggle_pause();
+                        self.toggle_pause(*progress);
                     }
                 }
             }

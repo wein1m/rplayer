@@ -3,6 +3,7 @@ mod audio;
 mod tui;
 mod scanner;
 mod mpris;
+mod rpc;
 mod cli;
 
 use app::App;
