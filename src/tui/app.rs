@@ -110,7 +110,7 @@ impl<'a> TUI<'a> {
         self.searching = true;
         self.search_query.clear();
         self.search_results = (0..self.app.songs.len()).collect();
-        self.search_state = TableState::default();
+        self.search_state = TableState::default().with_offset(self.state.offset());
     }
 
     fn exit_search(&mut self) {
