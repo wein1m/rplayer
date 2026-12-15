@@ -57,6 +57,25 @@ impl App {
         self.current_song = Some(id)
     }
 
+    pub fn move_after_current(&mut self, song_idx: usize) {
+        let Some(mut current) = self.current_song else {
+            return;
+        };
+
+        if song_idx == current || song_idx == current + 1 {
+            return;
+        }
+
+        let song = self.songs.remove(song_idx);
+        if song_idx < current {
+            current -= 1;
+            self.current_song = Some(current);
+        }
+
+        let insert_pos = (current + 1).min(self.songs.len());
+        self.songs.insert(insert_pos, song);
+    }
+
     pub fn next_song(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         if self.current_song.unwrap() == self.songs.len() - 1 {
             self.select_song(0)

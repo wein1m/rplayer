@@ -101,33 +101,59 @@ fn render_table(tui: &mut TUI, frame: &mut Frame, area: Rect) {
         .bottom_margin(1)
     ;
 
+    let title = if tui.searching {
+        format!("  /{}  ", tui.search_query)
+    } else {
+        String::from("  Song List  ")
+    };
+
     let block = Block::default()
         .title_alignment(Alignment::Center)
-        .title("  Song List  ").bold()
+        .title(title).bold()
         .borders(Borders::ALL)
         .border_type(BorderType::Thick)
         .border_style(Style::default().fg(Colors::BORDER))
         .padding(Padding::uniform(1))
     ;
 
-    let rows = tui.app.songs.iter().map(|song| {
-        Row::new([
-            Cell::from(song.track_artist.as_str()),
-            Cell::from(song.track_title.as_str()),
-            Cell::from(format_time(song.track_duration))
-        ])
-        .style(row_style)
-    });
+    let rows: Vec<Row> = if tui.searching {
+        tui.search_results
+            .iter()
+            .filter_map(|&idx| tui.app.songs.get(idx))
+            .map(|song| {
+                Row::new([
+                    Cell::from(song.track_artist.as_str()),
+                    Cell::from(song.track_title.as_str()),
+                    Cell::from(format_time(song.track_duration))
+                ])
+                .style(row_style)
+            })
+            .collect()
+    } else {
+        tui.app.songs.iter().map(|song| {
+            Row::new([
+                Cell::from(song.track_artist.as_str()),
+                Cell::from(song.track_title.as_str()),
+                Cell::from(format_time(song.track_duration))
+            ])
+            .style(row_style)
+        })
+        .collect()
+    };
 
-
+    let total = rows.len();
     let visible_rows = block.inner(area).height.saturating_sub(2) as usize;
-    let total = tui.app.songs.len();
+    let table_state = if tui.searching {
+        &mut tui.search_state
+    } else {
+        &mut tui.state
+    };
 
     if visible_rows > 0 {
-        if let Some(selected) = tui.state.selected() {
+        if let Some(selected) = table_state.selected() {
             let half = visible_rows / 2;
             let max_offset = total.saturating_sub(visible_rows);
-            *tui.state.offset_mut() = selected.saturating_sub(half).min(max_offset);
+            *table_state.offset_mut() = selected.saturating_sub(half).min(max_offset);
         }
     }
 
@@ -143,10 +169,11 @@ fn render_table(tui: &mut TUI, frame: &mut Frame, area: Rect) {
     .block(block)
     .row_highlight_style(selected_row_style);
 
-    frame.render_stateful_widget(t, area, &mut tui.state);
+    let scroll_pos = table_state.selected().unwrap_or(0);
+    frame.render_stateful_widget(t, area, table_state);
 
-    let mut scrollbar_state = ScrollbarState::new(tui.app.songs.len())
-        .position(tui.state.selected().unwrap_or(0));
+    let mut scrollbar_state = ScrollbarState::new(total)
+        .position(scroll_pos);
 
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
         .begin_symbol(None)

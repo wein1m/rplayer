@@ -6,4 +6,5 @@ impl Keybindings {
     pub const PAUSE: char = ' ';
     pub const NEXT_TRACK: char = 'L';
     pub const PREV_TRACK: char = 'H';
+    pub const SEARCH: char = '/';
 }
