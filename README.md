@@ -14,10 +14,12 @@
 - Play / pause
 - Previous / next track
 - Seek forward / backward by 10 seconds
+- Shuffle songs
 - Fully keyboard-driven controls
 - Terminal UI built with [Ratatui](https://github.com/ratatui/ratatui)
 - Audio playback with [Rodio](https://github.com/RustAudio/rodio)
 - Linux MPRIS integration with [mpris-server](https://github.com/SeaDve/mpris-server)
+- Discord Rich Presence with [discord-rich-presence](https://github.com/vionya/discord-rich-presence)
 - Pass your music directory directly through the CLI
 
 ## Usage
@@ -28,12 +30,17 @@ Pass your music directory as an argument:
 rplayer ~/Music
 ```
 
+orrr, if you want to see all available flag and options, run:
+
+```bash
+rplayer -h
+```
+
 That's it.
 
 ## Keybindings
 
-`rplayer` is designed around keyboard-driven navigation.
-
+### Navigation & Playback
 | Key | Action |
 | --- | --- |
 | `Space` | Play / pause |
@@ -41,9 +48,19 @@ That's it.
 | `l` | Seek forward 10s |
 | `H` | Previous track |
 | `L` | Next track |
+| `/` | Enter search mode |
 | `q` | Quit |
 
 The lowercase `h` / `l` keys are used for seeking, while uppercase `H` / `L` handle track navigation.
+
+### Search Mode
+| Key | Action |
+| :--- | :--- |
+| `Tab` | Cycle to next match |
+| `Shift + Tab` | Cycle to previous match |
+| `Enter` | Confirm selection and exit |
+| `Esc` | Cancel search and return to list |
+
 
 ## Why?
 
@@ -77,16 +94,9 @@ You can customize the TUI colors in [src/tui/theme.rs](https://github.com/wein1m
 
 Keybindings can also be customized in [src/tui/keybindings.rs](https://github.com/wein1m/rplayer/blob/main/src/tui/keybindings.rs).
 
-## Built With
-
-- **Ratatui** (terminal UI)
-- **Rodio** (audio playback)
-- **Lofty** (audio metadata)
-- **MPRIS / mpris-server** (Linux media player integration)
-
-
-
 
 <p align="center">
   👻 EOF
 </p>
+
+
