@@ -23,8 +23,6 @@ pub struct TUI<'a> {
     pub search_query: String,
     pub search_results: Vec<usize>,
     pub search_state: TableState,
-    search_dirty: bool,
-    last_search_input: Option<Instant>,
 }
 
 impl<'a> TUI<'a> {
@@ -44,41 +42,23 @@ impl<'a> TUI<'a> {
             search_query: String::new(),
             search_results: Vec::new(),
             search_state: TableState::default(),
-            search_dirty: false,
-            last_search_input: None,
         }
     }
 
 
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<()> {
         let tick_rate = Duration::from_secs(1);
-        let debounce_rate = Duration::from_millis(200);
         let mut last_tick = Instant::now();
 
         loop {
             terminal.draw(|frame| ui::render(&mut self, frame))?;
 
-            let mut timeout = tick_rate.saturating_sub(last_tick.elapsed());
-            if self.search_dirty {
-                if let Some(last_input) = self.last_search_input {
-                    let debounce = debounce_rate.saturating_sub(last_input.elapsed());
-                    timeout = timeout.min(debounce);
-                }
-            }
+            let timeout = tick_rate.saturating_sub(last_tick.elapsed());
 
             if !event::poll(timeout)? {
-                if self.search_dirty
-                    && self
-                        .last_search_input
-                        .is_some_and(|t| t.elapsed() >= debounce_rate)
-                {
-                    self.apply_search();
-                }
+                self.on_tick();
+                last_tick = Instant::now();
 
-                if last_tick.elapsed() >= tick_rate {
-                    self.on_tick();
-                    last_tick = Instant::now();
-                }
                 continue
             }
 
@@ -94,27 +74,15 @@ impl<'a> TUI<'a> {
                             }
                             self.exit_search();
                         }
-                        KeyCode::Tab => {
-                            if self.search_dirty {
-                                self.apply_search();
-                            }
-                            self.search_next();
-                        }
-                        KeyCode::BackTab => {
-                            if self.search_dirty {
-                                self.apply_search();
-                            }
-                            self.search_prev();
-                        }
+                        KeyCode::Tab => self.search_next(),
+                        KeyCode::BackTab => self.search_prev(),
                         KeyCode::Backspace => {
                             self.search_query.pop();
-                            self.search_dirty = true;
-                            self.last_search_input = Some(Instant::now());
+                            self.apply_search();
                         }
                         KeyCode::Char(c) => {
                             self.search_query.push(c);
-                            self.search_dirty = true;
-                            self.last_search_input = Some(Instant::now());
+                            self.apply_search();
                         }
                         _ => {}
                     }
@@ -143,8 +111,6 @@ impl<'a> TUI<'a> {
         self.search_query.clear();
         self.search_results = (0..self.app.songs.len()).collect();
         self.search_state = TableState::default();
-        self.search_dirty = false;
-        self.last_search_input = None;
     }
 
     fn exit_search(&mut self) {
@@ -152,8 +118,6 @@ impl<'a> TUI<'a> {
         self.search_query.clear();
         self.search_results.clear();
         self.search_state = TableState::default();
-        self.search_dirty = false;
-        self.last_search_input = None;
 
         if let Some(id) = self.app.current_song_idx() {
             self.state.select(Some(id));
@@ -178,8 +142,6 @@ impl<'a> TUI<'a> {
         };
 
         self.search_state = TableState::default();
-        self.search_dirty = false;
-        self.last_search_input = None;
     }
 
     fn search_next(&mut self) {
